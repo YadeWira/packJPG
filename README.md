@@ -55,7 +55,7 @@ packJPG <command> [switches] [files]
 |---|---|
 | `a` | compress JPEG / JPEG-LS files to `.pjg` |
 | `x` | decompress `.pjg` files back |
-| `list` | show the version and size of `.pjg` files (reads the header only) |
+| `list`, `l` | show the version and size of `.pjg` files (reads the header only) |
 | `stats` | show JPEG info without compressing |
 | `mix` | compress or decompress each file, whichever applies |
 
@@ -68,7 +68,10 @@ packJPG x - < in.pjg > out.jpg    # stdin to stdout
 ```
 
 Files are recognized by content, not by extension. Existing files are never
-overwritten unless you pass `-o`.
+overwritten unless you pass `-o`. `packJPG --version` prints the version.
+
+Exit codes: `0` everything ok, `1` at least one file failed, `2` usage error
+(unknown switch, no arguments).
 
 | Switch | |
 |---|---|
@@ -89,6 +92,19 @@ Every switch, with what it trades off:
 [Usage](https://github.com/YadeWira/packJPG/wiki/Usage) ·
 [Threading](https://github.com/YadeWira/packJPG/wiki/Threading).
 
+
+## Safe by design
+
+- `.pjg` files are untrusted input. The decoder rejects, with a message and
+  exit code 1, a header that is out of range, an index or coefficient that
+  cannot occur in a valid file, a stream that runs out of data, and sizes
+  declared beyond `-maxout`. The CI runs the decoder under
+  AddressSanitizer/UBSanitizer against corrupted files, and `test/security/`
+  holds crafted files from past reports.
+- `-ver` decompresses and compares each file before it is written.
+- It does **not** detect a `.pjg` that was cut or changed into a valid
+  encoding of a different JPEG: the format has no checksum. Keep your own
+  hash of files you cannot afford to lose.
 
 ## Library
 
@@ -143,7 +159,11 @@ Gerhard Seelmann. Everything in this fork builds on his work.
 Logo and icon by Michael Kaufmann.
 
 
-## Contact
+## Reporting a bug or a vulnerability
+
+Bugs: [open an issue](https://github.com/YadeWira/packJPG/issues). Security
+problems: do **not** open a public issue; use *Security → Report a
+vulnerability* (see [SECURITY.md](SECURITY.md)).
 
 [Issues](https://github.com/YadeWira/packJPG/issues) ·
 [encode.su thread](https://encode.su/threads/4482-packJPG-Multi-threaded) ·
