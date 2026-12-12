@@ -1199,9 +1199,9 @@ int main( int argc, char** argv )
 		( ( !developer ) && ( !subcmd_given ) && ( !pipe_on ) ) ) {
 		show_help();
 		#if defined(_WIN32) || defined(WIN32)
-		std::_Exit( -1 );	// see the matching comment at the end of main()
+		std::_Exit( 2 );	// see the matching comment at the end of main()
 		#endif
-		return -1;
+		return 2;	// usage error (OLD-PACK CLI standard); used to be -1 = 255
 	}
 	
 	// display warning if not using automatic settings
@@ -2136,9 +2136,14 @@ INTERN void initialize_options( int argc, char** argv )
 		if ( strcmp(argv[pi], "-") == 0 ) { subcmd_given = true; break; }
 	}
 
-	// First argument can be a subcommand: a, x, mix, list, stats
+	// First argument can be a subcommand: a, x, mix, list (or l), stats
 	if ( argc > 1 ) {
 		const char* subcmd = argv[1];
+		if ( strcmp(subcmd, "--version") == 0 ) {
+			printf( "%s v%i.%i%s\n", apptitle, appversion / 10, appversion % 10, subversion );
+			fflush( stdout );
+			std::_Exit( 0 );
+		}
 		if ( strcmp(subcmd, "a") == 0 ) {
 			compress_only = true;
 			subcmd_given = true;
@@ -2151,7 +2156,7 @@ INTERN void initialize_options( int argc, char** argv )
 			mix_mode = true;
 			subcmd_given = true;
 			argv++; argc--;
-		} else if ( strcmp(subcmd, "list") == 0 ) {
+		} else if ( strcmp(subcmd, "list") == 0 || strcmp(subcmd, "l") == 0 ) {
 			action = A_LIST;
 			subcmd_given = true;
 			argv++; argc--;
@@ -2878,8 +2883,9 @@ INTERN void show_help( void )
 	fprintf( msgout, " a         compress only: process JPG files, skip PJG\n" );
 	fprintf( msgout, " x         decompress only: process PJG files, skip JPG\n" );
 	fprintf( msgout, " mix       mixed mode: auto-detect (warns if both directions used)\n" );
-	fprintf( msgout, " list      list PJG file info without decompressing\n" );
+	fprintf( msgout, " list, l   list PJG file info without decompressing\n" );
 	fprintf( msgout, " stats     show JPEG file info (size, dimensions, color) without compressing\n" );
+	fprintf( msgout, " --version show the version and exit\n" );
 	fprintf( msgout, "\n" );
 	fprintf( msgout, "Switches:" );
 	fprintf( msgout, "\n" );

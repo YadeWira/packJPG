@@ -1,5 +1,19 @@
 # packJPG Changelog
 
+## Unreleased (maint/5.0i) — CLI aligned with packMP3 and packPNG
+
+> No format change. Part of the OLD-PACK CLI standard.
+
+### Changed
+
+- A usage error (unknown switch, no arguments) exits with **2**; it used to
+  exit with 255. A file error still exits with 1, success with 0.
+
+### Added
+
+- `packjpg --version` prints the version and exits 0.
+- `l` is accepted as an alias of `list`.
+
 ## v5.0h (2026-12-12) — security: JPEG-LS `.pjg` decoder
 
 > No format change for 8-bit JPEG-LS and none for JPEG. Reported privately by
