@@ -108,6 +108,14 @@ bool jpegls_parse(const uint8_t* data, size_t size,
         charls_jpegls_decoder_destroy(dec); return false;
     }
 
+    // The pixel stage (JXL, UINT8 samples) and the planar buffers here are one
+    // byte per sample. A 9..16-bit image used to be accepted and produced a
+    // .pjg that overran its pixel buffer when decoded: refuse it up front.
+    if (info.bits_per_sample < 2 || info.bits_per_sample > 8) {
+        snprintf(errmsg, errmsg_size, "JPEG-LS: %d bits per sample not supported (2..8 only)", (int)info.bits_per_sample);
+        charls_jpegls_decoder_destroy(dec); return false;
+    }
+
     int32_t near_lossless;
     JLS_CHECK(charls_jpegls_decoder_get_near_lossless(dec, 0, &near_lossless),
               "get NEAR", errmsg, errmsg_size, charls_jpegls_decoder_destroy(dec));
@@ -395,6 +403,13 @@ bool jpegls_deserialize_recipe(const uint8_t* data, size_t size,
         snprintf(errmsg, errmsg_size, "JPEG-LS recipe: scan(%d)/comp(%d) > 16",
                  info.scan_count, info.component_count); return false;
     }
+    if (info.scan_count == 0 || info.component_count == 0 || info.width == 0 || info.height == 0) {
+        snprintf(errmsg, errmsg_size, "JPEG-LS recipe: empty scan/component/size"); return false;
+    }
+    if (info.bits_per_sample < 2 || info.bits_per_sample > 8) {
+        snprintf(errmsg, errmsg_size, "JPEG-LS recipe: %d bits per sample not supported", (int)info.bits_per_sample);
+        return false;
+    }
     info.part_count = info.scan_count + 1;
 
     // Per-scan
@@ -404,7 +419,7 @@ bool jpegls_deserialize_recipe(const uint8_t* data, size_t size,
     }
     for (int s = 0; s < info.scan_count; s++) {
         info.channels[s] = *p++;
-        info.entropy_lengths[s] = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
+        info.entropy_lengths[s] = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
         p += 4;
     }
 
@@ -414,7 +429,7 @@ bool jpegls_deserialize_recipe(const uint8_t* data, size_t size,
         snprintf(errmsg, errmsg_size, "JPEG-LS recipe: truncated at part sizes"); return false;
     }
     for (int i = 0; i < info.part_count; i++) {
-        info.part_sizes[i] = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
+        info.part_sizes[i] = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
         p += 4;
     }
 
@@ -520,6 +535,7 @@ bool jpegls_decompress_jxl(const uint8_t* jxl_blob, size_t jxl_size,
     pixels = nullptr; pixels_size = 0;
 
     JxlDecoder* dec = JxlDecoderCreate(NULL);
+    if (!dec) { snprintf(errmsg, errmsg_size, "JXL: decoder"); return false; }
     JxlDecoderSubscribeEvents(dec, JXL_DEC_BASIC_INFO | JXL_DEC_FULL_IMAGE);
     JxlDecoderSetInput(dec, jxl_blob, jxl_size);
     JxlDecoderCloseInput(dec);
@@ -532,17 +548,41 @@ bool jpegls_decompress_jxl(const uint8_t* jxl_blob, size_t jxl_size,
         if (ds == JXL_DEC_ERROR) { JxlDecoderDestroy(dec);
             snprintf(errmsg, errmsg_size, "JXL: decode error"); return false; }
         if (ds == JXL_DEC_SUCCESS) break;
-        if (ds == JXL_DEC_BASIC_INFO)
-            JxlDecoderGetBasicInfo(dec, &bi);
-        if (ds == JXL_DEC_NEED_IMAGE_OUT_BUFFER && bi.num_color_channels > 0) {
+        if (ds == JXL_DEC_BASIC_INFO) {
+            if (JxlDecoderGetBasicInfo(dec, &bi) != JXL_DEC_SUCCESS) { JxlDecoderDestroy(dec);
+                snprintf(errmsg, errmsg_size, "JXL: basic info"); return false; }
+            // Bound what an untrusted stream can make us allocate: a few bytes
+            // of JXL can declare a gigapixel image.
+            if (bi.num_color_channels < 1 || bi.num_color_channels > 4 ||
+                bi.xsize == 0 || bi.ysize == 0 || bi.xsize > 65535 || bi.ysize > 65535) {
+                JxlDecoderDestroy(dec);
+                snprintf(errmsg, errmsg_size, "JXL: unsupported image (%ux%u, %u channels)",
+                         bi.xsize, bi.ysize, bi.num_color_channels);
+                return false;
+            }
+        }
+        if (ds == JXL_DEC_NEED_IMAGE_OUT_BUFFER) {
+            if (bi.num_color_channels == 0) { JxlDecoderDestroy(dec);
+                snprintf(errmsg, errmsg_size, "JXL: image data before basic info"); return false; }
             JxlPixelFormat pf = {(uint32_t)bi.num_color_channels, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, 1};
-            size_t buf_sz;
-            JxlDecoderImageOutBufferSize(dec, &pf, &buf_sz);
+            size_t buf_sz = 0;
+            if (JxlDecoderImageOutBufferSize(dec, &pf, &buf_sz) != JXL_DEC_SUCCESS ||
+                buf_sz != (size_t)bi.xsize * bi.ysize * bi.num_color_channels) {
+                JxlDecoderDestroy(dec);
+                snprintf(errmsg, errmsg_size, "JXL: unexpected output size"); return false;
+            }
             interleaved.resize(buf_sz);
-            JxlDecoderSetImageOutBuffer(dec, &pf, interleaved.data(), buf_sz);
+            if (JxlDecoderSetImageOutBuffer(dec, &pf, interleaved.data(), buf_sz) != JXL_DEC_SUCCESS) {
+                JxlDecoderDestroy(dec);
+                snprintf(errmsg, errmsg_size, "JXL: output buffer"); return false;
+            }
         }
     }
     JxlDecoderDestroy(dec);
+    if (bi.num_color_channels == 0 ||
+        interleaved.size() != (size_t)bi.xsize * bi.ysize * bi.num_color_channels) {
+        snprintf(errmsg, errmsg_size, "JXL: no image decoded"); return false;
+    }
 
     width = bi.xsize; height = bi.ysize;
     bits_per_sample = bi.bits_per_sample;
@@ -573,9 +613,32 @@ bool jpegls_reconstruct(const JlsFileInfo& info,
     output = nullptr; output_size = 0;
     size_t plane_sz = (size_t)info.width * info.height;
 
+    // The recipe is untrusted file data. Everything it declares must fit the
+    // buffers it will be used to index, or the splice below reads past them
+    // (and copies heap bytes into the output): the template must be exactly
+    // the sum of the parts, and every scan must name a plane that exists in
+    // the decoded pixels.
+    if (info.scan_count == 0 || info.scan_count > 16 || info.part_count != (uint32_t)info.scan_count + 1) {
+        snprintf(errmsg, errmsg_size, "JPEG-LS: corrupt recipe (scan count)"); return false;
+    }
+    size_t parts_total = 0;
+    for (int i = 0; i < info.part_count; i++) parts_total += info.part_sizes[i];
+    if (parts_total != template_size) {
+        snprintf(errmsg, errmsg_size, "JPEG-LS: corrupt recipe (parts %zu B, template %zu B)",
+                 parts_total, template_size);
+        return false;
+    }
+    for (int s = 0; s < info.scan_count; s++) {
+        if (info.channels[s] >= info.component_count ||
+            ((size_t)info.channels[s] + 1) * plane_sz > pixels_size) {
+            snprintf(errmsg, errmsg_size, "JPEG-LS: corrupt recipe (scan %d names plane %d, image has %d / %zu B)",
+                     s, (int)info.channels[s], (int)info.component_count, pixels_size);
+            return false;
+        }
+    }
+
     // Total output = template parts + regenerated entropy
-    size_t total = 0;
-    for (int i = 0; i < info.part_count; i++) total += info.part_sizes[i];
+    size_t total = parts_total;
     for (int s = 0; s < info.scan_count; s++) total += info.entropy_lengths[s];
 
     output = (uint8_t*)malloc(total);
@@ -643,8 +706,16 @@ bool jpegls_reconstruct(const JlsFileInfo& info,
         // Extract entropy from re-encode
         size_t rs = 0;
         while (rs + 1 < re_total && !(re_enc[rs] == 0xFF && re_enc[rs+1] == 0xDA)) rs++;
+        if (rs + 3 >= re_total) {
+            snprintf(errmsg, errmsg_size, "JPEG-LS: no SOS in re-encode (scan %d)", s);
+            free(output); output = nullptr; return false;
+        }
         size_t rhl = 2 + ((re_enc[rs+2] << 8) | re_enc[rs+3]);
         size_t re_start = rs + rhl;
+        if (re_start > re_total) {
+            snprintf(errmsg, errmsg_size, "JPEG-LS: bad SOS length in re-encode (scan %d)", s);
+            free(output); output = nullptr; return false;
+        }
         size_t re_len = re_total - re_start;
         if (re_len >= 2 && re_enc[re_total-2] == 0xFF && re_enc[re_total-1] == 0xD9)
             re_len -= 2;

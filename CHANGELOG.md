@@ -1,5 +1,25 @@
 # packJPG Changelog
 
+## Unreleased (maint/5.0h) — security: JPEG-LS `.pjg` decoder
+
+> No format change for 8-bit JPEG-LS and none for JPEG. Reported privately by
+> Eser Kubali (issue #3).
+
+### Fixed
+
+- **A crafted JPEG-LS `.pjg` could make the decoder read past heap buffers and
+  copy that memory into the output.** The recipe stored in the file (part
+  sizes, plane numbers, image size) was trusted: parts that summed past the
+  template, or a scan naming a plane that is not in the decoded pixels, were
+  read out of bounds. The recipe is now checked against the template and the
+  decoded image before anything is spliced (`test/security/run.sh`).
+- The JPEG-LS path checks every `read()` against the count asked for (a short
+  read was taken as success and left the buffer uninitialised) and caps the
+  recipe and JXL sizes, like the `-sfth` blobs.
+- The JXL decode checks its calls and bounds the image it will allocate.
+- 9..16-bit JPEG-LS images are refused at compression. They used to be
+  accepted and produced a `.pjg` whose decode overran its pixel buffer.
+
 ## v5.0g (2026-10-19) — Linux ARM64 and macOS, and five decoder fixes from the 6.0 line
 
 > No format change: `.pjg` output stays byte-identical to v5.0f (checked on

@@ -5960,19 +5960,26 @@ INTERN bool unpack_pjg( void )
 	// --- JPEG-LS path: read raw recipe + JXL blob ---
 	if ( jpg_jpegls ) {
 		// Read recipe size + data -> hdrdata
+		// Sizes come from the file: cap them like the sfth blobs, and check
+		// every read against the count asked for (a short read is a truncation).
+		const unsigned int jls_cap = pjg_max_output_size > 0 ? pjg_max_output_size : 64u * 1024 * 1024;
 		uint8_t rle[4];
-		if ( !str_in->read( rle, 4 ) ) {
+		if ( str_in->read( rle, 4 ) != 4 ) {
 			snprintf( errormessage, MSG_SIZE, "JPEG-LS: truncated recipe size" );
 			errorlevel = 2; return false;
 		}
 		uint32_t rsz = rle[0] | ((uint32_t)rle[1]<<8) | ((uint32_t)rle[2]<<16) | ((uint32_t)rle[3]<<24);
+		if ( rsz > jls_cap ) {
+			snprintf( errormessage, MSG_SIZE, "JPEG-LS: recipe too large: %u bytes (limit %u)", rsz, jls_cap );
+			errorlevel = 2; return false;
+		}
 		if ( hdrdata ) free( hdrdata );
-		hdrdata = (unsigned char*) malloc( rsz );
+		hdrdata = (unsigned char*) malloc( rsz ? rsz : 1 );
 		if ( !hdrdata ) {
 			snprintf( errormessage, MSG_SIZE, "JPEG-LS: OOM recipe (%u B)", rsz );
 			errorlevel = 2; return false;
 		}
-		if ( !str_in->read( hdrdata, rsz ) ) {
+		if ( str_in->read( hdrdata, rsz ) != rsz ) {
 			snprintf( errormessage, MSG_SIZE, "JPEG-LS: truncated recipe data" );
 			errorlevel = 2; return false;
 		}
@@ -5980,18 +5987,22 @@ INTERN bool unpack_pjg( void )
 
 		// Read JXL size + data -> huffdata
 		uint8_t jle[4];
-		if ( !str_in->read( jle, 4 ) ) {
+		if ( str_in->read( jle, 4 ) != 4 ) {
 			snprintf( errormessage, MSG_SIZE, "JPEG-LS: truncated JXL size" );
 			errorlevel = 2; return false;
 		}
 		uint32_t jsz = jle[0] | ((uint32_t)jle[1]<<8) | ((uint32_t)jle[2]<<16) | ((uint32_t)jle[3]<<24);
+		if ( jsz > jls_cap ) {
+			snprintf( errormessage, MSG_SIZE, "JPEG-LS: JXL blob too large: %u bytes (limit %u)", jsz, jls_cap );
+			errorlevel = 2; return false;
+		}
 		if ( huffdata ) free( huffdata );
-		huffdata = (unsigned char*) malloc( jsz );
+		huffdata = (unsigned char*) malloc( jsz ? jsz : 1 );
 		if ( !huffdata ) {
 			snprintf( errormessage, MSG_SIZE, "JPEG-LS: OOM JXL (%u B)", jsz );
 			errorlevel = 2; return false;
 		}
-		if ( !str_in->read( huffdata, jsz ) ) {
+		if ( str_in->read( huffdata, jsz ) != jsz ) {
 			snprintf( errormessage, MSG_SIZE, "JPEG-LS: truncated JXL data" );
 			errorlevel = 2; return false;
 		}
