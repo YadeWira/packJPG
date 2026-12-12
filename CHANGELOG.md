@@ -13,6 +13,7 @@
 
 - `packjpg --version` prints the version and exits 0.
 - `l` is accepted as an alias of `list`.
+- `-h` and `--help` print the help and exit 0.
 
 ## v5.0h (2026-12-12) — security: JPEG-LS `.pjg` decoder
 

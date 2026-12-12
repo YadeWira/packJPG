@@ -2139,6 +2139,15 @@ INTERN void initialize_options( int argc, char** argv )
 	// First argument can be a subcommand: a, x, mix, list (or l), stats
 	if ( argc > 1 ) {
 		const char* subcmd = argv[1];
+		if ( strcmp(subcmd, "-h") == 0 || strcmp(subcmd, "--help") == 0 ) {
+			// Asked for explicitly: help on stdout, exit 0 (a usage error exits 2).
+			FILE* keep = msgout;
+			msgout = stdout;
+			show_help();
+			msgout = keep;
+			fflush( stdout );
+			std::_Exit( 0 );
+		}
 		if ( strcmp(subcmd, "--version") == 0 ) {
 			printf( "%s v%i.%i%s\n", apptitle, appversion / 10, appversion % 10, subversion );
 			fflush( stdout );
@@ -2886,6 +2895,7 @@ INTERN void show_help( void )
 	fprintf( msgout, " list, l   list PJG file info without decompressing\n" );
 	fprintf( msgout, " stats     show JPEG file info (size, dimensions, color) without compressing\n" );
 	fprintf( msgout, " --version show the version and exit\n" );
+	fprintf( msgout, " -h, --help show this help and exit\n" );
 	fprintf( msgout, "\n" );
 	fprintf( msgout, "Switches:" );
 	fprintf( msgout, "\n" );

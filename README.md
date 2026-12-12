@@ -68,7 +68,7 @@ packJPG x - < in.pjg > out.jpg    # stdin to stdout
 ```
 
 Files are recognized by content, not by extension. Existing files are never
-overwritten unless you pass `-o`. `packJPG --version` prints the version.
+overwritten unless you pass `-o`. `packJPG --version` prints the version; `-h` the help.
 
 Exit codes: `0` everything ok, `1` at least one file failed, `2` usage error
 (unknown switch, no arguments).
