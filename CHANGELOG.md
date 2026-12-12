@@ -1,6 +1,6 @@
 # packJPG Changelog
 
-## Unreleased (maint/5.0h) — security: JPEG-LS `.pjg` decoder
+## v5.0h (2026-12-12) — security: JPEG-LS `.pjg` decoder
 
 > No format change for 8-bit JPEG-LS and none for JPEG. Reported privately by
 > Eser Kubali (issue #3).
