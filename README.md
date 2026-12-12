@@ -1,5 +1,9 @@
 # packJPG Multi-threaded
 
+> **Maintenance only.** This repository will receive maintenance updates only
+> (bug and security fixes). Its successor is **[PJA](https://github.com/YadeWira/PJA)**,
+> which is more robust and more secure; new development happens there.
+
 packJPG compresses JPEG files losslessly: a `.jpg` becomes a `.pjg` about
 **20 % smaller**, and the `.pjg` decompresses back to the original file, bit
 for bit, metadata included. It also recompresses **JPEG-LS** (`.jls`), about
