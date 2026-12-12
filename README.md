@@ -89,7 +89,7 @@ Exit codes: `0` everything ok, `1` at least one file failed, `2` usage error
 | `-v<n>`, `-vp`, `--no-color` | verbosity, progress bar, no colors |
 
 Every switch, with what it trades off:
-[Usage](https://github.com/YadeWira/packJPG/wiki/Usage) ·
+[Usage](https://github.com/YadeWira/packJPG/wiki/Using-packJPG) ·
 [Threading](https://github.com/YadeWira/packJPG/wiki/Threading).
 
 
@@ -110,7 +110,7 @@ Every switch, with what it trades off:
 
 packJPG also builds as a static library, a Linux `.so` or a Windows DLL with a
 C API (`source/packjpglib.h`), for embedding in archivers and other tools.
-See [Library API](https://github.com/YadeWira/packJPG/wiki/Library-API) —
+See [Library API](https://github.com/YadeWira/packJPG/wiki/Library) —
 on Windows, read its thread-model section before linking.
 
 
