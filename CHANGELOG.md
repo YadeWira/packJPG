@@ -1,6 +1,6 @@
 # packJPG Changelog
 
-## Unreleased (maint/5.0i) — CLI aligned with packMP3 and packPNG
+## v5.0i (2026-12-12) — CLI aligned with packMP3 and packPNG
 
 > No format change. Part of the OLD-PACK CLI standard.
 
