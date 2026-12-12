@@ -30,7 +30,7 @@ jobs:
           - os: ubuntu-24.04-arm
             label: Linux ARM64
             install: sudo apt-get update -q && sudo apt-get install -y libjpeg-turbo-progs imagemagick
-          - os: macos-14
+          - os: macos-latest
             label: macOS Apple Silicon
             install: brew install imagemagick
           - os: macos-15-intel
