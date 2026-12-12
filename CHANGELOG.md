@@ -16,8 +16,10 @@
 
 ## v5.0h (2026-12-12) — security: JPEG-LS `.pjg` decoder
 
-> No format change for 8-bit JPEG-LS and none for JPEG. Reported privately by
-> Eser Kubali (issue #3).
+> No format change for 8-bit JPEG-LS and none for JPEG. Prompted by a report
+> from Eser Kubali (issue #3). His report had not reached us when this was
+> written, so we found and fixed this independently; if his describes
+> something else, a further fix will follow.
 
 ### Fixed
 
