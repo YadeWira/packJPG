@@ -1,5 +1,24 @@
 # packJPG Changelog
 
+## v5.0j (2026-12-13) — security: two out-of-range accesses on crafted input
+
+> No format change. Both are reported, with a patch, by Eser Kubali (issue #3,
+> private report GHSA-5jx5-wc2w-p9c7). The reproducers are in `test/security/`.
+
+### Fixed
+
+- **A crafted `.pjg` for a progressive arithmetic-coded JPEG could read and
+  adapt statistics before their table and walk past the coefficient block on
+  the stack** (`arith_encode_AC_first`). A progressive scan with Ss = 0 and
+  Se > 0 is invalid (the DC scan is Ss = Se = 0); it is now refused at parse
+  time, with the same message as any out-of-range spectral selection. The same
+  JPEG relabelled to SOF10 was accepted when compressing and produced such a
+  `.pjg`.
+- **A damaged DHT could give a DC category above 16**, which was used as a bit
+  count and shifted a 32-bit integer by up to 126 (baseline and progressive).
+  It is now a decode error, like any other bad Huffman code.
+- A scan that decodes to no bytes no longer calls `memcpy` with a null source.
+
 ## v5.0i (2026-12-12) — CLI aligned with packMP3 and packPNG
 
 > No format change. Part of the OLD-PACK CLI standard.

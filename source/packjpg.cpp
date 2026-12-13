@@ -1107,10 +1107,10 @@ THREAD_LOCAL unsigned char orig_set[ 8 ] = { 0 }; // store array for settings
 	----------------------------------------------- */
 
 INTERN const unsigned char appversion = 50;
-INTERN const char*  subversion   = "i";
+INTERN const char*  subversion   = "j";
 INTERN const char*  apptitle     = "packJPG";
 INTERN const char*  appname      = "packjpg";
-[[maybe_unused]] INTERN const char*  versiondate  = "12/12/2026";
+[[maybe_unused]] INTERN const char*  versiondate  = "12/13/2026";
 // v5.0 — new LTS baseline, major bump (not a v4.0g bugfix nor a v4.1
 // feature-only release) because three things land together: dropping
 // Windows XP support entirely (sourcelegacy now targets Win7+ x86 /
@@ -5386,7 +5386,7 @@ INTERN bool recode_jpeg( void )
 			errorlevel = 2;
 			return false;
 		}
-		memcpy( huffdata, qme.out.data(), hufs );
+		if ( hufs > 0 ) memcpy( huffdata, qme.out.data(), hufs ); // an empty scan has no buffer to copy
 	} else {
 		huffdata = huffw->get_c_bytes();
 		hufs = huffw->num_bytes_written();
@@ -6516,7 +6516,11 @@ INTERN bool jpg_parse_jfif( unsigned char type, unsigned int len, unsigned char*
 			cs_sah  = LBITS( segment[ hpos + 2 ], 4 );
 			cs_sal  = RBITS( segment[ hpos + 2 ], 4 );
 			// check for errors
-			if ( ( cs_from > cs_to ) || ( cs_from > 63 ) || ( cs_to > 63 ) ) {
+			// a progressive scan codes either the DC coefficient alone (Ss = Se = 0) or AC
+			// coefficients only (Ss >= 1); Ss = 0 with Se > 0 made the arithmetic AC coder
+			// index its statistics at k - 1 = -1 and run past the 64-coefficient block
+			if ( ( cs_from > cs_to ) || ( cs_from > 63 ) || ( cs_to > 63 ) ||
+				 ( ( jpegtype != 1 ) && ( cs_from == 0 ) && ( cs_to != 0 ) ) ) {
 				snprintf( errormessage, MSG_SIZE, "spectral selection parameter out of range" );
 				errorlevel = 2;
 				return false;
@@ -6787,7 +6791,8 @@ INTERN int jpg_decode_block_seq( BitReader* huffr, huffTree* dctree, huffTree* a
 	
 	// decode dc
 	hc = jpg_next_huffcode( huffr, dctree );
-	if ( hc < 0 ) return -1; // return error
+	// a DC magnitude category above 16 (from a damaged DHT) would shift by 32 or more
+	if ( ( hc < 0 ) || ( hc > 16 ) ) return -1; // return error
 	else s = ( unsigned char ) hc;
 	n = huffr->read( s );	
 	block[ 0 ] = DEVLI( s, n );
@@ -6891,7 +6896,8 @@ INTERN int jpg_decode_dc_prg_fs( BitReader* huffr, huffTree* dctree, short* bloc
 	
 	// decode dc
 	hc = jpg_next_huffcode( huffr, dctree );
-	if ( hc < 0 ) return -1; // return error
+	// a DC magnitude category above 16 (from a damaged DHT) would shift by 32 or more
+	if ( ( hc < 0 ) || ( hc > 16 ) ) return -1; // return error
 	else s = ( unsigned char ) hc;
 	n = huffr->read( s );	
 	block[ 0 ] = DEVLI( s, n );
