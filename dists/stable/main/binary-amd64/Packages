@@ -289,3 +289,20 @@ Description: Lossless JPEG compressor
  achieving better compression than standard JPEG storage. Supports
  single-file parallel compression (-sfth) and batch multi-threading (-th).
 
+Package: packjpg
+Version: 5.0j
+Architecture: amd64
+Maintainer: Yade Bravo <https://github.com/YadeWira/packJPG>
+Installed-Size: 7172
+Filename: pool/main/packjpg_5.0j_amd64.deb
+Size: 2424004
+MD5sum: c1d12bc9eb07afdecb79180c2681b0f3
+SHA1: 42ac33ce7029745d20d55e68315e13cc64bf1a10
+SHA256: 868d98697aa223839b605069f70a6d4e45e49976e3515c1c60866e91820c0e36
+Section: utils
+Priority: optional
+Description: Lossless JPEG compressor
+ packJPG compresses JPEG files to the PJG format for lossless archival,
+ achieving better compression than standard JPEG storage. Supports
+ single-file parallel compression (-sfth) and batch multi-threading (-th).
+
