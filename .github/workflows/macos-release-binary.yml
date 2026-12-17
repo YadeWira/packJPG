@@ -1,0 +1,40 @@
+name: macOS binary for a release
+
+# Builds the universal macOS binary (arm64 + x86_64) on the Intel runner, which
+# is always available (the Apple Silicon runner is often out of capacity), and
+# attaches it to an existing release. The Intel runner executes only the x86_64
+# slice; the arm64 slice is compiled and linked but not run.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to attach the binary to (e.g. v5.0j)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos-binary:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Build
+        working-directory: source
+        run: |
+          make macos CXX=clang++
+          lipo bin/packJPG_macos -verify_arch arm64 x86_64
+          lipo -info bin/packJPG_macos
+      - name: Round-trip (x86_64 slice)
+        run: |
+          [ "$(uname -m)" = x86_64 ]
+          bash .github/roundtrip_testfiles.sh source/bin/packJPG_macos
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp source/bin/packJPG_macos packJPG_macos
+          gh release upload "${{ inputs.tag }}" packJPG_macos --clobber

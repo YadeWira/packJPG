@@ -41,6 +41,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install dependencies
+        # Homebrew treats macOS Intel as a Tier 3 configuration (no bottles),
+        # so `brew install imagemagick` compiles cmake, openssl and more from
+        # source: it ran for ~2 h and then failed. Fail fast instead.
+        timeout-minutes: 20
         run: ${{ matrix.install }}
 
       - name: Show toolchain
